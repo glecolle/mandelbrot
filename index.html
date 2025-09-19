@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mandelbrot Set</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        canvas {
+            max-width: 95vw;
+            max-height: 90vh;
+            width: calc(90vh * 1.5); /* Maintain 3:2 aspect ratio */
+            height: 90vh;
+            border: 1px solid black;
+            margin-bottom: 20px;
+        }
+        .controls {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        input[type="range"] {
+            width: 200px;
+        }
+        label {
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="mandelbrotCanvas"></canvas>
+    <div class="controls">
+        <label for="iterations">Preview Iterations: <span id="iterationValue">125</span></label>
+        <input type="range" id="iterations" min="10" max="500" value="125">
+
+        <label for="iterations">Draw iterations: <span id="drawIterationValue">1000</span></label>
+        <input type="range" id="drawIterations" min="100" max="10000" value="1000">
+
+        <button id="drawButton">Draw Mandelbrot</button>
+    </div>
+    <script>
+        const canvas = document.getElementById('mandelbrotCanvas');
+        const ctx = canvas.getContext('2d');
+        const iterationsSlider = document.getElementById('iterations');
+        const drawIterationsSlider = document.getElementById('drawIterations');
+        const iterationValue = document.getElementById('iterationValue');
+        const drawButton = document.getElementById('drawButton');
+
+        // Desired aspect ratio
+        const aspectRatio = 3 / 2;
+
+        // Mandelbrot view parameters
+        let view = {
+            xMin: -2.5,
+            xMax: 1.5,
+            yMin: -1.5,
+            yMax: 1.5
+        };
+
+        // Set canvas pixel dimensions to match CSS size while preserving aspect ratio
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const cssWidth = parseInt(Math.min(window.innerWidth * 0.95, window.innerHeight * 0.90 * aspectRatio));
+            const cssHeight = parseInt(cssWidth / aspectRatio);
+
+            canvas.style.width = `${cssWidth}px`;
+            canvas.style.height = `${cssHeight}px`;
+            canvas.width = Math.round(cssWidth * dpr);
+            canvas.height = Math.round(cssHeight * dpr);
+           // ctx.scale(dpr, dpr);
+            drawMandelbrot();
+        }
+
+        // Draw Mandelbrot set
+        function drawMandelbrot(highIterations = false) {
+            const maxIterations = highIterations ? parseInt(drawIterationsSlider.value) : parseInt(iterationsSlider.value);
+            const boudingRect = canvas.getBoundingClientRect();
+            const width = parseInt(boudingRect.width);
+            const height = parseInt(boudingRect.height);
+            const imageData = ctx.createImageData(width, height);
+            const data = imageData.data;
+
+            for (let px = 0; px < width; px++) {
+                for (let py = 0; py < height; py++) {
+                    // Map pixel to complex plane
+                    const x0 = view.xMin + (view.xMax - view.xMin) * px / width;
+                    const y0 = view.yMin + (view.yMax - view.yMin) * py / height;
+                    let x = 0, y = 0;
+                    let iteration = 0;
+
+                    // Mandelbrot iteration
+                    while (x * x + y * y <= 4 && iteration < maxIterations) {
+                        const xTemp = x * x - y * y + x0;
+                        y = 2 * x * y + y0;
+                        x = xTemp;
+                        iteration++;
+                    }
+
+                    // Color pixel
+                    const index = (py * width + px) * 4;
+                    if (iteration === maxIterations) {
+                        // Inside set: black
+                        data[index] = 0;     // R
+                        data[index + 1] = 0; // G
+                        data[index + 2] = 0; // B
+                        data[index + 3] = 255; // A
+                    } else {
+                        // Outside set: color based on iteration
+                        const color = (iteration % 255);
+                        data[index] = color * 2;     // R
+                        data[index + 1] = color;     // G
+                        data[index + 2] = 255 - color; // B
+                        data[index + 3] = 255;       // A
+                    }
+                }
+            }
+
+            // Draw image
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        // Update iteration display and redraw
+        iterationsSlider.addEventListener('input', () => {
+            iterationValue.textContent = iterationsSlider.value;
+            drawMandelbrot();
+        });
+
+        // Update drawiteration display and redraw
+        drawIterationsSlider.addEventListener('input', () => {
+            drawIterationValue.textContent = drawIterationsSlider.value;
+        });
+
+        // Attach button click event to use 50x iterations
+        drawButton.addEventListener('click', () => {
+            drawMandelbrot(true); // Use 50x iterations
+        });
+
+        // Zoom handling
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomFactor = e.deltaY < 0 ? 0.7 : 1.3; // Zoom in or out
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            // Convert mouse position to complex plane coordinates
+            const xFraction = mouseX / canvas.offsetWidth;
+            const yFraction = mouseY / canvas.offsetHeight;
+            const focusX = view.xMin + (view.xMax - view.xMin) * xFraction;
+            const focusY = view.yMin + (view.yMax - view.yMin) * yFraction;
+
+            // Adjust view boundaries
+            const newWidth = (view.xMax - view.xMin) * zoomFactor;
+            const newHeight = (view.yMax - view.yMin) * zoomFactor;
+            view.xMin = focusX - newWidth * xFraction;
+            view.xMax = focusX + newWidth * (1 - xFraction);
+            view.yMin = focusY - newHeight * yFraction;
+            view.yMax = focusY + newHeight * (1 - yFraction);
+
+            drawMandelbrot();
+        });
+
+        // Recenter on left click
+        canvas.addEventListener('click', (e) => {
+            if (e.button === 0) { // Left click
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                // Convert mouse position to complex plane coordinates
+                const xFraction = mouseX / canvas.offsetWidth;
+                const yFraction = mouseY / canvas.offsetHeight;
+                const newCenterX = view.xMin + (view.xMax - view.xMin) * xFraction;
+                const newCenterY = view.yMin + (view.yMax - view.yMin) * yFraction;
+
+                // Calculate current view width and height
+                const viewWidth = view.xMax - view.xMin;
+                const viewHeight = view.yMax - view.yMin;
+
+                // Recenter the view
+                view.xMin = newCenterX - viewWidth / 2;
+                view.xMax = newCenterX + viewWidth / 2;
+                view.yMin = newCenterY - viewHeight / 2;
+                view.yMax = newCenterY + viewHeight / 2;
+
+                drawMandelbrot();
+            }
+        });
+
+        // Call resize initially and on window resize
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Initial draw
+        drawMandelbrot();
+    </script>
+</body>
+</html>
