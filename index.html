@@ -71,14 +71,11 @@
 
         // Set canvas pixel dimensions to match CSS size while preserving aspect ratio
         function resizeCanvas() {
-            const dpr = window.devicePixelRatio || 1;
             const cssWidth = parseInt(Math.min(window.innerWidth * 0.95, window.innerHeight * 0.90 * aspectRatio));
             const cssHeight = parseInt(cssWidth / aspectRatio);
 
-            canvas.style.width = `${cssWidth}px`;
-            canvas.style.height = `${cssHeight}px`;
-            canvas.width = Math.round(cssWidth * dpr);
-            canvas.height = Math.round(cssHeight * dpr);
+            canvas.width = Math.round(cssWidth);
+            canvas.height = Math.round(cssHeight);
            // ctx.scale(dpr, dpr);
             drawMandelbrot();
         }
